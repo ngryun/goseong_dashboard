@@ -62,6 +62,27 @@ const kindLabel = e => e.kind==='monthly'?'월중행사':'주간업무';
 // Tasks with several '- HH:MM, place' lines carry them as slots; render those line by line.
 const slotsOf = e => (e.slots&&e.slots.length>1)?e.slots:null;
 const slotText = s => s.time+(s.place?' '+s.place:'');
+const startTime = e => {const m=/^(\d{1,2}):(\d{2})/.exec(e.time||slotsOf(e)?.[0]?.time||'');return m&&+m[1]<24?{hour:+m[1],time:m[1].padStart(2,'0')+':'+m[2]}:null;};
+const LEADERS = ['교육장','교육과장','행정과장'];
+const TEAMS = TEAM_GROUPS.flatMap(g=>g.teams);
+const leaderIndex = team => {const i=LEADERS.indexOf(team);return i>=0?i:LEADERS.length;};
+const teamOrder = team => {const l=LEADERS.indexOf(team);if(l>=0)return l;const t=TEAMS.indexOf(team);return t>=0?LEADERS.length+t:team?100:101;};
+const eventLeaderRank = e => Math.min(...(e.members||[e]).map(x=>leaderIndex(x.team)));
+const isLeaderEvent = e => eventLeaderRank(e) < LEADERS.length;
+const sortMembers = list => [...list].sort((a,b)=>(a.kind==='monthly'?0:1)-(b.kind==='monthly'?0:1)||teamOrder(a.team)-teamOrder(b.team));
+const leadMember = e => sortMembers(e.members||[e])[0];
+const eventSortTime = e => {const times=(e.members||[e]).map(x=>startTime(x)?.time||x.time||'').filter(Boolean).sort();return times[0]||'';};
+function compareDaily(a,b){
+  const ra=eventLeaderRank(a),rb=eventLeaderRank(b);
+  if(ra!==rb)return ra-rb;
+  const ta=eventSortTime(a),tb=eventSortTime(b);
+  if(!!ta!==!!tb)return ta?-1:1;
+  if(ta!==tb)return ta.localeCompare(tb);
+  if((a.kind==='monthly')!==(b.kind==='monthly'))return a.kind==='monthly'?-1:1;
+  const oa=Math.min(...(a.members||[a]).map(x=>teamOrder(x.team))),ob=Math.min(...(b.members||[b]).map(x=>teamOrder(x.team)));
+  if(oa!==ob)return oa-ob;
+  return (a.title||'').localeCompare(b.title||'','ko');
+}
 // 담당자는 마우스를 올리지 않아도 보이도록 카드 맨 아래 줄에 둔다(길면 두 줄까지).
 const ownerLine = owner => owner?`<span class="task-owner">${icon('person')}<span>${esc(owner)}</span></span>`:'';
 // Direct-input events may carry endDate: they cover every day from date to endDate and are drawn as one bar per week row.
@@ -157,13 +178,17 @@ const monthBar = b => `<button class="month-bar category-${groupFor(b.e)}${b.sta
 let monthPreviewAnchor = null, monthPreviewTimer = null;
 function monthPreviewItems(date,kind){
   const items=monthItems(filterEvents(),date);
-  return kind?items[kind]:[...items.monthly,...items.weekly];
+  return (kind?items[kind]:[...items.monthly,...items.weekly]).slice().sort(compareDaily);
 }
 function monthPreviewHTML(date,kind,items){
+  const hasLeader=items.some(isLeaderEvent)&&items.some(e=>!isLeaderEvent(e));
+  let splitDone=false;
   return `<div class="month-preview-heading"><strong>${esc(displayDate(parseDate(date)))}</strong><span>${kind==='monthly'?'월중행사':kind==='weekly'?'주간업무':'전체 일정'} ${items.length}건</span><button type="button" class="icon-button month-preview-close" data-close-preview aria-label="미리보기 닫기">${icon('close')}</button></div><div class="month-preview-list">${items.map(e=>{
-    const members=e.members||[e];
+    const members=sortMembers(e.members||[e]),lead=members[0],rank=eventLeaderRank(e),leader=rank<LEADERS.length;
+    const divider=hasLeader&&!leader&&!splitDone?(splitDone=true,'<div class="day-section-label preview-section-label" role="separator"><span>부서별 일정 · 시간순</span></div>'):'';
+    const teams=[...new Set(members.map(x=>x.team||kindLabel(x)).filter(Boolean))].join(' · ');
     const lines=[...new Set(members.map(x=>[x.team,rangeText(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):[x.time,x.place].filter(Boolean).join(' · '),x.owner].filter(Boolean).join(' · ')).filter(Boolean))];
-    return `<button type="button" class="month-preview-event category-${groupFor(e)}" data-event="${esc(e.id)}" data-merged="true"><span class="badge category-badge">${esc(kindLabel(e))}</span><strong>${esc(e.title)}</strong>${lines.map(line=>`<span class="event-meta">${esc(line)}</span>`).join('')}</button>`;
+    return `${divider}<button type="button" class="month-preview-event category-${groupFor(lead)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}" data-merged="true"><span class="badge category-badge">${esc(teams||kindLabel(e))}</span><strong>${esc(e.title)}</strong>${lines.map(line=>`<span class="event-meta">${esc(line)}</span>`).join('')}</button>`;
   }).join('')}</div><p class="month-preview-hint">일정을 누르면 상세 내용을 확인할 수 있습니다.</p>`;
 }
 function hideMonthPreview(){
@@ -306,9 +331,9 @@ function renderWeek(events) {
       rowCount++;
       // Multi-day work is one band laid over the days it covers; every cell of the row leaves room for the bands at the top.
       const bars=laneBars(items,from,to),lanes=bars.reduce((n,b)=>Math.max(n,b.lane+1),0);
-      html+=`<tr class="team-row${lanes?' has-spans':''}"${lanes?` style="--lanes:${lanes}"`:''}><th scope="row" class="team-column"><span class="team-name">${g.id==='monthly'?'<i class="category-dot"></i>':''}${esc(team)}</span><small>${items.length}건</small></th>`;
+      html+=`<tr class="team-row${LEADERS.includes(team)?' is-leader-row':''}${lanes?' has-spans':''}"${lanes?` style="--lanes:${lanes}"`:''}><th scope="row" class="team-column"><span class="team-name">${g.id==='monthly'?'<i class="category-dot"></i>':''}${esc(team)}</span><small>${items.length}건</small></th>`;
       html+=days.map(d=>{
-        const key=dateKey(d),daily=items.filter(e=>!isMulti(e)&&e.date===key),spans=bars.filter(b=>b.start===key);
+        const key=dateKey(d),daily=items.filter(e=>!isMulti(e)&&e.date===key).sort(compareDaily),spans=bars.filter(b=>b.start===key);
         return `<td class="${key===todayKey?'is-today':''}">${spans.map(weekSpan).join('')}${daily.map(e=>`<button class="week-task" data-event="${esc(e.id)}" title="${esc(e.title)}">${!slotsOf(e)&&e.time?`<span class="task-time">${esc(e.time)}</span>`:''}<strong>${esc(e.title)}</strong>${slotsOf(e)?`<span class="task-slots">${slotsOf(e).map(s=>`<span><b>${esc(s.time)}</b>${s.place?esc(s.place):''}</span>`).join('')}</span>`:(e.place?`<span class="task-place">${esc(e.place)}</span>`:'')}${ownerLine(e.owner)}</button>`).join('')||(bars.some(b=>b.start<=key&&key<=b.end)?'':'<span class="sr-only">등록된 업무 없음</span>')}<button type="button" class="cell-add" data-add-date="${key}" data-add-kind="${g.id==='monthly'?'monthly':'weekly'}" data-add-team="${g.id==='monthly'||team==='담당 미기재'?'':esc(team)}" aria-label="${key} ${esc(team)}에 일정 추가" title="이 칸에 일정 추가">${icon('plus')}</button></td>`;
       }).join('')+'</tr>';
     }
@@ -327,14 +352,19 @@ function weekAgenda(events,days){
   const current=currentWeekDay(days);
   const navigation=weekDayNav(key=>events.filter(e=>covers(e,key)).length,days,current,'주간 목록 날짜 선택');
   return navigation+`<div class="week-agenda">${days.filter(d=>dateKey(d)===current).map(d=>{
-    const key=dateKey(d),holiday=holidays.get(key),items=events.filter(e=>covers(e,key)).sort((a,b)=>(a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title,'ko'));
-    return `<section class="agenda-day${key===todayKey?' is-today':''}${selected===key?' is-selected':''}${holiday?' holiday':''}"><div class="agenda-heading"><button type="button" data-date="${key}" aria-pressed="${selected===key}" aria-label="${esc(displayDate(d))} 선택"><strong>${d.getDate()}</strong><span>${d.getMonth()+1}월 ${WEEKDAY[d.getDay()]}요일${key===todayKey?' · 오늘':''}${holiday?' · '+esc(holiday):''}</span><small>${items.length}건${weatherTag(key)}</small></button><button type="button" class="agenda-add" data-add-date="${key}" aria-label="${key}에 일정 추가">${icon('plus')}</button></div><div class="agenda-items">${items.map(e=>`<button type="button" class="agenda-event category-${groupFor(e)}" data-event="${esc(e.id)}"><span class="agenda-time">${esc(e.time||'시간 미정').replace('~','<br>– ')}${isMulti(e)?'<small>여러 날</small>':''}</span><span class="agenda-main"><strong>${esc(e.title)}</strong><span class="agenda-team"><i class="category-dot"></i>${esc(e.team||kindLabel(e))}</span>${isMulti(e)?`<span class="event-meta">${esc(rangeText(e))}</span>`:''}${slotsOf(e)?`<span class="agenda-slots">${slotsOf(e).map(slot=>`<span>${icon('clock')}${esc(slotText(slot))}</span>`).join('')}</span>`:e.place?`<span class="agenda-meta">${icon('pin')}${esc(e.place)}</span>`:''}${e.owner?`<span class="agenda-meta">${icon('person')}${esc(e.owner)}</span>`:''}</span>${icon('right')}</button>`).join('')||'<p class="agenda-empty">등록된 일정이 없습니다.</p>'}</div></section>`;
+    const key=dateKey(d),holiday=holidays.get(key),items=events.filter(e=>covers(e,key)).sort(compareDaily);
+    const hasLeader=items.some(isLeaderEvent)&&items.some(e=>!isLeaderEvent(e));
+    let splitDone=false;
+    return `<section class="agenda-day${key===todayKey?' is-today':''}${selected===key?' is-selected':''}${holiday?' holiday':''}"><div class="agenda-heading"><button type="button" data-date="${key}" aria-pressed="${selected===key}" aria-label="${esc(displayDate(d))} 선택"><strong>${d.getDate()}</strong><span>${d.getMonth()+1}월 ${WEEKDAY[d.getDay()]}요일${key===todayKey?' · 오늘':''}${holiday?' · '+esc(holiday):''}</span><small>${items.length}건${weatherTag(key)}</small></button><button type="button" class="agenda-add" data-add-date="${key}" aria-label="${key}에 일정 추가">${icon('plus')}</button></div><div class="agenda-items">${items.map(e=>{
+      const rank=eventLeaderRank(e),leader=rank<LEADERS.length;
+      const divider=hasLeader&&!leader&&!splitDone?(splitDone=true,'<div class="day-section-label agenda-section-label" role="separator"><span>부서별 일정 · 시간순</span></div>'):'';
+      return `${divider}<button type="button" class="agenda-event category-${groupFor(e)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}"><span class="agenda-time">${esc(e.time||'시간 미정').replace('~','<br>– ')}${isMulti(e)?'<small>여러 날</small>':''}</span><span class="agenda-main"><strong>${esc(e.title)}</strong><span class="agenda-team"><i class="category-dot"></i>${esc(e.team||kindLabel(e))}</span>${isMulti(e)?`<span class="event-meta">${esc(rangeText(e))}</span>`:''}${slotsOf(e)?`<span class="agenda-slots">${slotsOf(e).map(slot=>`<span>${icon('clock')}${esc(slotText(slot))}</span>`).join('')}</span>`:e.place?`<span class="agenda-meta">${icon('pin')}${esc(e.place)}</span>`:''}${e.owner?`<span class="agenda-meta">${icon('person')}${esc(e.owner)}</span>`:''}</span>${icon('right')}</button>`;
+    }).join('')||'<p class="agenda-empty">등록된 일정이 없습니다.</p>'}</div></section>`;
   }).join('')}</div>`;
 }
 const weekSpan = b => `<button class="week-span category-${groupFor(b.e)}${b.start>b.e.date?' cont-left':''}${b.end<lastDay(b.e)?' cont-right':''}" style="--span:${b.span};--lane:${b.lane}" data-event="${esc(b.e.id)}" title="${esc(rangeText(b.e)+' '+b.e.title)}">${b.e.time?`<span class="task-time">${esc(b.e.time)}</span>`:''}<strong>${esc(b.e.title)}</strong></button>`;
 // 시간대 보기: 요일 열 × 시작 시각 행. 시간이 없는 일정과 여러 날 일정은 맨 위 '종일·미정' 행에 둔다.
 // 여러 담당 행에 같은 날·같은 시작 시각·같은 제목으로 적힌 일정은 한 칸으로 합치고 담당을 함께 적는다.
-const startTime = e => {const m=/^(\d{1,2}):(\d{2})/.exec(e.time||slotsOf(e)?.[0]?.time||'');return m&&+m[1]<24?{hour:+m[1],time:m[1].padStart(2,'0')+':'+m[2]}:null;};
 const hourLabel = h => h<12?`오전 ${h||12}시`:h===12?'낮 12시':`오후 ${h-12}시`;
 function timeBlocks(events){
   const blocks=new Map();
@@ -345,7 +375,7 @@ function timeBlocks(events){
     blocks.get(key).members.push(e);
   }
   // 월중행사를 대표로 두어 기관 전체 행사가 먼저 읽히게 한다.
-  for(const b of blocks.values()){b.members.sort((x,y)=>(x.kind==='monthly'?0:1)-(y.kind==='monthly'?0:1));b.e=b.members[0];}
+  for(const b of blocks.values()){b.members.sort((x,y)=>(x.kind==='monthly'?0:1)-(y.kind==='monthly'?0:1)||teamOrder(x.team)-teamOrder(y.team));b.e=b.members[0];}
   return [...blocks.values()].sort((a,b)=>(a.start?.time||'').localeCompare(b.start?.time||'')||(a.e.kind==='monthly'?0:1)-(b.e.kind==='monthly'?0:1)||a.e.title.localeCompare(b.e.title,'ko'));
 }
 function timeTask(b){
@@ -517,17 +547,23 @@ function drawTimetable(school,start,rows){
 const kindFor = date => {if($('#kind').value)return $('#kind').value;const n=monthItems(filterEvents(),date);return !n.weekly.length&&n.monthly.length?'monthly':'weekly';};
 function renderDay(events){
   if(view==='school')return renderSchoolDay();
-  const daily=events.filter(e=>covers(e,selected)&&(view!=='month'||e.kind===dayKind)),items=view==='month'?groupEvents(daily):daily;
+  const daily=events.filter(e=>covers(e,selected)&&(view!=='month'||e.kind===dayKind)),items=(view==='month'?groupEvents(daily):daily.slice()).sort(compareDaily);
   const counts=monthItems(events,selected);
   $('#day-kind-controls').hidden=view!=='month';
   $('#day-kind-controls').innerHTML=view==='month'?['weekly','monthly'].map(kind=>`<button data-day-kind="${kind}" aria-pressed="${dayKind===kind}">${kind==='monthly'?'월중행사':'주간업무'} <strong>${counts[kind].length}</strong></button>`).join(''):'';
   setDayTitle();
   $('#selected-count').textContent=`${view==='month'?(dayKind==='weekly'?'주간업무':'월중행사'):(selected===todayKey?'오늘의 업무':'선택한 날의 업무')} · ${items.length}건${view==='month'&&items.length<daily.length?' · 중복 묶음':''}`;
+  const hasLeader=items.some(isLeaderEvent)&&items.some(e=>!isLeaderEvent(e));
+  let splitDone=false;
   $('#day-events').innerHTML=items.map(e=>{
-    const members=e.members||[e],values=fn=>[...new Set(members.map(fn).filter(Boolean))].join(' · ');
+    const members=sortMembers(e.members||[e]),lead=members[0],rank=eventLeaderRank(e),leader=rank<LEADERS.length;
+    const divider=hasLeader&&!leader&&!splitDone?(splitDone=true,'<div class="day-section-label" role="separator"><span>부서별 일정 · 시간순</span></div>'):'';
+    const values=fn=>[...new Set(members.map(fn).filter(Boolean))].join(' · ');
     const teams=values(x=>x.team||kindLabel(x)),ranges=values(rangeText),times=values(x=>x.time),places=values(x=>x.place),owners=values(x=>x.owner),pairLines=members.some(x=>slotsOf(x))?[...new Set(members.flatMap(x=>slotsOf(x)?slotsOf(x).map(slotText):[[x.time,x.place].filter(Boolean).join(' ')].filter(Boolean)))]:null;
     const meta=[ranges&&`<span>${esc(ranges)}</span>`,...(pairLines?pairLines.map(t=>`<span>${icon('clock')}${esc(t)}</span>`):[places&&`<span>${icon('pin')}${esc(places)}</span>`]),owners&&`<span>${icon('person')}${esc(owners)}</span>`,members.length>1&&`<span>원본 ${members.length}건 보기</span>`].filter(Boolean).join('');
-    return `<button class="day-event category-${groupFor(e)}" data-event="${esc(e.id)}" ${view==='month'?'data-merged="true"':''}><span class="event-heading">${!pairLines&&times?`<span class="event-time">${icon('clock')}${esc(times)}</span>`:''}<span class="badge ${e.kind} category-badge">${esc(teams)}</span></span><h3>${esc(e.title)}</h3>${meta?`<span class="event-meta">${meta}</span>`:''}</button>`;
+    const showBadge=!(view==='month'&&e.kind==='monthly');
+    const heading=(showBadge||(!pairLines&&times))?`<span class="event-heading">${showBadge?`<span class="badge ${e.kind} category-badge">${esc(teams)}</span>`:''}${!pairLines&&times?`<span class="event-time">${icon('clock')}${esc(times)}</span>`:''}</span>`:'';
+    return `${divider}<button class="day-event category-${groupFor(lead)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}" ${view==='month'?'data-merged="true"':''}>${heading}<h3>${esc(e.title)}</h3>${meta?`<span class="event-meta">${meta}</span>`:''}</button>`;
   }).join('')||'<div class="empty">등록된 일정이 없습니다.</div>';
 }
 const fmtTime=v=>v?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
@@ -587,9 +623,10 @@ function showDetail(id,merged=false,anchor=null){const rect=anchor?.getBoundingC
 const multiple=members.length>1;
 $('#detail-related').hidden=!multiple;$('#detail-body').hidden=multiple||!body;$('#detail-source').hidden=multiple||isOwn(e);$('#detail-edit').hidden=$('#detail-delete').hidden=multiple||!isOwn(e);$('#detail-edit').dataset.id=$('#detail-delete').dataset.id=e.id;
 if(multiple){
-  $('#detail-kind').textContent=[...new Set(members.map(kindLabel))].join(' · ');
-  $('#detail-meta').textContent=displayDate(parseDate(e.date))+' · 같은 제목의 원본 '+members.length+'건';
-  $('#detail-related').innerHTML=members.map(x=>`<article class="related-event"><h3>${esc(x.team||kindLabel(x))}</h3><p>${esc([rangeText(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):x.time,slotsOf(x)?'':x.place,x.owner].filter(Boolean).join(' · '))}</p><pre>${esc(x.description||x.title)}</pre>${isOwn(x)?`<button type="button" data-edit="${esc(x.id)}">화면에서 직접 입력한 일정 · 수정 ${icon('edit')}</button>`:`<a href="${esc(sourceUrl(x))}" target="_blank" rel="noopener">${esc(x.tab)} · ${esc(x.cell)} 원문 보기 ${icon('external')}</a>`}</article>`).join('');
+  const ordered=sortMembers(members);
+  $('#detail-kind').textContent=[...new Set(ordered.map(kindLabel))].join(' · ');
+  $('#detail-meta').textContent=displayDate(parseDate(e.date))+' · 같은 제목의 원본 '+ordered.length+'건';
+  $('#detail-related').innerHTML=ordered.map(x=>`<article class="related-event"><h3>${esc(x.team||kindLabel(x))}</h3><p>${esc([rangeText(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):x.time,slotsOf(x)?'':x.place,x.owner].filter(Boolean).join(' · '))}</p><pre>${esc(x.description||x.title)}</pre>${isOwn(x)?`<button type="button" data-edit="${esc(x.id)}">화면에서 직접 입력한 일정 · 수정 ${icon('edit')}</button>`:`<a href="${esc(sourceUrl(x))}" target="_blank" rel="noopener">${esc(x.tab)} · ${esc(x.cell)} 원문 보기 ${icon('external')}</a>`}</article>`).join('');
 }else $('#detail-related').innerHTML='';
 openDetail(anchor,rect);}
 // 상세 보기는 누른 일정 옆에 뜨는 작은 카드다(구글 캘린더처럼 배경을 가리지 않음). 좁은 화면에서는 아래에서 올라오는 시트로 연다.
@@ -698,7 +735,7 @@ async function connectFirestore(){
     },err=>{fbError=err.message;console.error('Firestore 구독 실패',err);});
   }catch(e){fbError=e.message||'연결 실패';console.error('Firestore 연결 실패',e);}
 }
-const editor=$('#editor'), editorForm=$('#editor-form'), TEAMS=TEAM_GROUPS.flatMap(g=>g.teams);
+const editor=$('#editor'), editorForm=$('#editor-form');
 const showEditorError=msg=>{$('#editor-error').textContent=msg;$('#editor-error').hidden=!msg;};
 const syncTeamField=()=>{$('#team-field').hidden=editorForm.elements.kind.value==='monthly';};
 editorForm.elements.kind.addEventListener('change',syncTeamField);

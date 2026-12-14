@@ -150,3 +150,31 @@ context.input = [
 const found = vm.runInContext('searchDays(input).map(([d,items])=>d+"="+items.map(e=>e.id+(e.members.length>1?"x"+e.members.length:"")).join(","))',context);
 assert.deepEqual([...found], ['2026-09-16=2,3x2','2026-10-02=5,1']);
 console.log('Search grouping verified.');
+
+// Leader-first + chronological sorting in monthPreviewItems and monthPreviewHTML.
+controls.search.value='';controls.kind.value='';controls.team.value='';
+context.input = [
+  {id:'u1',date:'2026-10-15',kind:'weekly',team:'시설팀',title:'현장 점검',time:''},
+  {id:'w1',date:'2026-10-15',kind:'weekly',team:'Wee센터',title:'아침 상담',time:'09:00'},
+  {id:'l3',date:'2026-10-15',kind:'weekly',team:'행정과장',title:'예산 협의',time:'15:00'},
+  {id:'l2',date:'2026-10-15',kind:'weekly',team:'교육과장',title:'장학 협의',time:'10:00'},
+  {id:'l1',date:'2026-10-15',kind:'weekly',team:'교육장',title:'기관 방문',time:'14:30'},
+  {id:'j1',date:'2026-10-16',kind:'weekly',team:'총무팀',title:'확대 간부회의',time:'10:00'},
+  {id:'j2',date:'2026-10-16',kind:'weekly',team:'행정과장',title:'확대 간부회의',time:'10:00'},
+  {id:'j3',date:'2026-10-16',kind:'weekly',team:'장학행정',title:'확대 간부회의',time:'10:00'},
+  {id:'j4',date:'2026-10-16',kind:'weekly',team:'교육과장',title:'확대 간부회의',time:'10:00'},
+  {id:'j5',date:'2026-10-16',kind:'weekly',team:'교육장',title:'확대 간부회의',time:'10:00'},
+  {id:'j6',date:'2026-10-16',kind:'weekly',team:'보건교육',title:'학교 보건 교육',time:'09:00'}
+];
+vm.runInContext('data.events=input', context);
+const sortedIds = vm.runInContext('monthPreviewItems("2026-10-15","weekly").map(e=>e.id)', context);
+assert.deepEqual([...sortedIds], ['l1','l2','l3','w1','u1'], 'leaders come first in order (교육장→교육과장→행정과장), then timed, then untimed');
+const preview15 = vm.runInContext('monthPreviewHTML("2026-10-15","weekly",monthPreviewItems("2026-10-15","weekly"))', context);
+assert.ok(preview15.includes('class="day-section-label preview-section-label"'), 'divider separates leader items from team items');
+assert.ok(preview15.indexOf('data-event="l3"')<preview15.indexOf('preview-section-label') && preview15.indexOf('preview-section-label')<preview15.indexOf('data-event="w1"'));
+assert.ok(preview15.includes('<span class="badge category-badge">교육장</span>') && preview15.includes('is-leader is-chief'));
+const preview16 = vm.runInContext('monthPreviewHTML("2026-10-16","weekly",monthPreviewItems("2026-10-16","weekly"))', context);
+const sorted16 = vm.runInContext('monthPreviewItems("2026-10-16","weekly").map(e=>e.id)', context);
+assert.deepEqual([...sorted16], ['j1','j6'], 'merged leader meeting precedes earlier team event');
+assert.ok(preview16.includes('<span class="badge category-badge">교육장 · 교육과장 · 행정과장 · 장학행정 · 총무팀</span>'), 'merged badge orders teams by leader rank then official order');
+console.log('Leader-first sorting and preview badges verified.');

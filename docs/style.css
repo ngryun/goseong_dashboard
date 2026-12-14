@@ -6,18 +6,18 @@
 @media(max-width:560px){.app{padding:22px 12px}.actions{gap:5px}.tabs button{padding:6px 10px;font-size:var(--fs-xs)}.toolbar{padding:10px 12px;gap:8px}.date-nav h2{font-size:18px}.day{min-height:104px;padding:5px 3px}.day-number{font-size:var(--fs-xs);width:23px;height:23px}.event-chip{font-size:var(--fs-xs);padding:3px}.side{grid-template-columns:1fr}.panel-foot{padding:12px}.side-heading{padding:18px}}
 
 /* Consistent category colors; labels and row boundaries also identify each group. */
-.category-education{--category:#267cad;--category-bg:#edf6fc;--category-border:#c7e0ef}
-.category-administration{--category:#a06b24;--category-bg:#fcf5e9;--category-border:#ecdbbd}
-.category-support{--category:#27836c;--category-bg:#eef8f4;--category-border:#c9e6da}
-.category-personnel{--category:#7c60ac;--category-bg:#f5f0fb;--category-border:#dfd2ee}
-.category-monthly{--category:#1795d1;--category-bg:#e7f5fc;--category-border:#bedfee}
-.category-other{--category:#667585;--category-bg:#f1f4f7;--category-border:#dbe1e8}
-.dark .category-education{--category:#7dc4ef;--category-bg:#203848;--category-border:#365a70}
-.dark .category-administration{--category:#e3b779;--category-bg:#3b3328;--category-border:#685538}
-.dark .category-support{--category:#80ceb6;--category-bg:#213b35;--category-border:#3a6658}
-.dark .category-personnel{--category:#c2a5ee;--category-bg:#332d45;--category-border:#584572}
-.dark .category-monthly{--category:#60bfe9;--category-bg:#183c50;--category-border:#346579}
-.dark .category-other{--category:#b2c1d1;--category-bg:#2c3742;--category-border:#455666}
+.category-education{--category:#1b6491;--category-bg:#edf6fc;--category-border:#c4dff0}
+.category-administration{--category:#8a5918;--category-bg:#fcf5e8;--category-border:#ebd8b5}
+.category-support{--category:#1d6d58;--category-bg:#ecf7f3;--category-border:#c3e4d8}
+.category-personnel{--category:#684d96;--category-bg:#f4effb;--category-border:#dcd0ee}
+.category-monthly{--category:#1b5e9e;--category-bg:#eaf3fc;--category-border:#c2daf2}
+.category-other{--category:#52606f;--category-bg:#f1f4f7;--category-border:#d7dfe7}
+.dark .category-education{--category:#8bcbef;--category-bg:#1e3545;--category-border:#365a70}
+.dark .category-administration{--category:#ebc288;--category-bg:#383024;--category-border:#685538}
+.dark .category-support{--category:#8ad6be;--category-bg:#1f3832;--category-border:#3a6658}
+.dark .category-personnel{--category:#cdb4f5;--category-bg:#312b42;--category-border:#584572}
+.dark .category-monthly{--category:#83b9ed;--category-bg:#21364c;--category-border:#385b7c}
+.dark .category-other{--category:#b8c6d5;--category-bg:#2b3642;--category-border:#455666}
 .event-chip.weekly{color:var(--category);background:var(--category-bg);border-left-color:var(--category)}
 .category-badge{color:var(--category);background:var(--category-bg)}
 .is-week .workspace{grid-template-columns:minmax(0,1fr)}
@@ -809,3 +809,98 @@ body.dark .notice{background:#322d22;border-color:#655337;color:#e5c786}
 @media(max-width:1399px){.month-grid .wx-low,.month-grid .day.holiday .wx-temp{display:none}}
 @media(max-width:1150px){.month-grid .wx-temp{display:none}}
 @media(max-width:560px){.month-grid .weather-tag{display:none}}
+
+/* 디자인 개선: 차분한 공공기관 톤 유지 · 일일 업무 카드/배지 색상 복원/간부 강조 · 툴바 정렬 */
+:root{
+  --bg:#f2f5f9;--surface:#fff;--surface2:#f7f9fc;--border:#dce3ec;
+  --text:#1b2430;--secondary:#596573;--accent:#1f64a6;--accent-light:#eaf3fc;
+  --grid-line:#e9eef4;--selected-border:#acc9e8;
+  --shadow:0 1px 3px rgba(15,35,60,.05),0 6px 18px rgba(15,35,60,.04);
+  --primary:#1a5a96;--primary-hover:#164b7d;
+  --leader:#174e82;--leader-bg:#e6f0fa;--leader-border:#b4d0ed;
+}
+body.dark{
+  --bg:#12171e;--surface:#1a222c;--surface2:#212b37;--border:#313e4c;
+  --text:#e8edf4;--secondary:#aab6c5;--accent:#83b9ed;--accent-light:#24384e;
+  --grid-line:#283341;--selected-border:#547da6;
+  --shadow:0 2px 12px rgba(0,0,0,.26);
+  --leader:#a8d1ff;--leader-bg:#1f364d;--leader-border:#3d5e80;
+}
+
+.workspace{grid-template-columns:minmax(0,1fr) 340px}
+@media(min-width:1400px){.workspace{grid-template-columns:minmax(0,1fr) 356px}}
+@media(max-width:1150px){.workspace{grid-template-columns:minmax(0,1fr) 292px}}
+@media(max-width:850px){.workspace{grid-template-columns:1fr}}
+
+.header .search{transition:border-color .15s,box-shadow .15s}
+.header .search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.header .search input:focus-visible{outline:none}
+
+@media(min-width:561px){
+  .tabs{height:36px;align-items:center}
+  .tabs button{height:28px;padding:0 12px}
+  .date-nav #today,.toolbar-tools select,#add-event{height:36px}
+  .toolbar-tools select{padding:0 10px}
+}
+
+/* 월간 달력: 요일 머리글·선택 날짜·오늘 강조·주간업무 버튼 시인성 */
+.month-scroll .weekdays{background:var(--surface2);border-bottom:1px solid var(--border);font-weight:600}
+.month-grid .day.selected{background:color-mix(in srgb,var(--accent-light) 72%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--selected-border)}
+.month-grid .day-number.today{box-shadow:0 1px 3px rgba(31,100,166,.3)}
+@media(min-width:561px){
+  .weekly-count{background:var(--surface2);border:1px solid var(--grid-line);border-radius:var(--r-sm);padding:2px 7px;min-height:22px;transition:background .15s,border-color .15s,color .15s}
+  .weekly-count:hover{background:var(--accent-light);border-color:var(--selected-border);color:var(--accent)}
+  .weekly-count:hover strong{color:var(--accent)}
+}
+
+/* 오른쪽 일일 업무 패널: 카드형 목록, 부서 색상 배지 복원, 간부 일정 강조 */
+.side-heading{padding:20px 18px 14px;background:var(--surface)}
+.side-heading h2{font-size:19px;font-weight:700}
+.day-weather{margin-top:10px;padding:8px 10px;border-radius:var(--r-md);background:var(--surface2);border:1px solid var(--grid-line)}
+.day-kind-controls{margin-top:12px}
+#day-events{background:var(--surface2);padding:12px 14px 16px;display:flex;flex-direction:column;gap:8px}
+#day-events .empty{background:var(--surface);border:1px dashed var(--border);border-radius:var(--r-md);padding:32px 16px}
+.day-panel .day-event{background:var(--surface);border:1px solid var(--grid-line);border-radius:var(--r-md);padding:12px 13px;transition:border-color .15s,box-shadow .15s,background .15s}
+.day-panel .day-event:last-child{border-bottom:1px solid var(--grid-line)}
+.day-panel .day-event:hover{background:var(--surface);border-color:var(--selected-border);box-shadow:0 2px 6px rgba(15,35,60,.06)}
+.day-panel .day-event:hover h3{color:var(--accent)}
+.day-panel .event-heading{gap:6px 8px}
+.day-panel .event-time{margin-left:auto;font-weight:500}
+.day-panel .event-heading>.event-time:first-child{margin-left:0}
+.day-panel .day-event h3{margin:8px 0 8px;font-size:14px;font-weight:600;line-height:1.55}
+.day-panel .category-badge,.day-panel .school-badge{color:var(--category);background:var(--category-bg);border:1px solid var(--category-border,transparent);font-weight:600;padding:2px 7px}
+.day-panel .day-event.is-leader{border-left:3px solid var(--category);background:color-mix(in srgb,var(--category-bg) 28%,var(--surface))}
+.day-panel .day-event.is-leader .category-badge{font-weight:700}
+.day-panel .day-event.is-chief{border-color:var(--category-border);border-left:3.5px solid var(--category);background:color-mix(in srgb,var(--category-bg) 42%,var(--surface))}
+.day-panel .day-event.is-leader:hover{border-color:var(--category)}
+
+/* 간부 일정과 일반 부서 일정 사이 구분선 */
+.day-section-label{display:flex;align-items:center;gap:8px;margin:4px 2px 2px;font-size:var(--fs-xs);font-weight:600;color:var(--secondary);letter-spacing:-.1px}
+.day-section-label:after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* 월간 미리보기 팝업: 담당 배지 및 간부 강조 */
+.month-preview-list{padding:8px 12px;display:flex;flex-direction:column;gap:4px}
+.month-preview-event{border-bottom:0;border:1px solid var(--grid-line);border-radius:var(--r-md);padding:10px 12px}
+.month-preview-event .category-badge{border:1px solid var(--category-border,transparent);padding:2px 7px}
+.month-preview-event.is-leader{box-shadow:inset 3px 0 0 var(--category);background:color-mix(in srgb,var(--category-bg) 25%,var(--surface))}
+.month-preview-event.is-chief{box-shadow:inset 3.5px 0 0 var(--category);background:color-mix(in srgb,var(--category-bg) 38%,var(--surface))}
+.month-preview-event.is-leader .category-badge{font-weight:700}
+.preview-section-label{margin:6px 2px 2px}
+
+/* 주간 목록 보기 & 주간 표 간부 강조 */
+.agenda-event.is-leader{box-shadow:inset 3px 0 0 var(--category);background:color-mix(in srgb,var(--category-bg) 22%,var(--surface))}
+.agenda-event.is-chief{box-shadow:inset 3.5px 0 0 var(--category);background:color-mix(in srgb,var(--category-bg) 34%,var(--surface))}
+.agenda-event.is-leader .agenda-team{color:var(--category);font-weight:700}
+.agenda-section-label{margin:10px 4px 4px}
+.week-table .is-leader-row .team-column{box-shadow:inset 3px 0 0 var(--category),1px 0 0 var(--border);background:color-mix(in srgb,var(--category-bg) 24%,var(--surface))}
+.week-table .is-leader-row .team-name{font-weight:700;color:var(--category)}
+
+@media(max-width:560px){
+  #day-events{padding:10px 12px 14px;gap:7px}
+  .day-panel .day-event{padding:11px 12px}
+}
+
+@media print{
+  body{background:#fff;color:#000}
+  .panel{box-shadow:none}
+}

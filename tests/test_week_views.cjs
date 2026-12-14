@@ -129,5 +129,35 @@ assert.equal(run('kindFor("2026-10-04")'),'weekly','an empty day stays on 주간
 nodes.kind.value='monthly';
 assert.equal(run('kindFor("2026-10-01")'),'monthly','the 구분 filter wins');
 nodes.kind.value='';
+
+// 일일 업무 패널(renderDay)과 주간 목록 보기(weekAgenda): 교육장 → 교육과장 → 행정과장 우선, 그다음 시간순(미정은 뒤).
+Object.assign(nodes,{
+  'day-kind-controls':{hidden:true,innerHTML:''},
+  'selected-title':{innerHTML:''},
+  'selected-count':{textContent:''},
+  'day-events':{innerHTML:''},
+  'day-weather':{hidden:true,innerHTML:''}
+});
+context.input=[
+  {id:'d_untimed',date:'2026-10-13',kind:'weekly',team:'시설팀',title:'학교 시설 점검',time:''},
+  {id:'d_early',date:'2026-10-13',kind:'weekly',team:'Wee센터',title:'아침 상담',time:'09:00'},
+  {id:'d_admin',date:'2026-10-13',kind:'weekly',team:'행정과장',title:'예산 회의',time:'15:00'},
+  {id:'d_edu',date:'2026-10-13',kind:'weekly',team:'교육과장',title:'장학 협의',time:'10:00'},
+  {id:'d_chief',date:'2026-10-13',kind:'weekly',team:'교육장',title:'기관장 간담회',time:'14:00'}
+];
+run('data.events=input;view="month";dayKind="weekly";selected="2026-10-13";cursor=parseDate(selected);renderDay(filterEvents());');
+const dayHtml=nodes['day-events'].innerHTML;
+for(const [a,b] of [['d_chief','d_edu'],['d_edu','d_admin'],['d_admin','day-section-label'],['day-section-label','d_early'],['d_early','d_untimed']]){
+  assert.ok(dayHtml.indexOf(a)<dayHtml.indexOf(b),`renderDay order: ${a} before ${b}`);
+}
+assert.ok(dayHtml.includes('class="day-event category-education is-leader is-chief" data-event="d_chief"'));
+assert.ok(dayHtml.includes('<span class="event-heading"><span class="badge weekly category-badge">교육장</span><span class="event-time">'));
+run('view="week";weekLayout="list";compactScreen.matches=false;renderWeek(filterEvents());');
+const agendaHtml=nodes.calendar.innerHTML;
+for(const [a,b] of [['d_chief','d_edu'],['d_edu','d_admin'],['d_admin','agenda-section-label'],['agenda-section-label','d_early'],['d_early','d_untimed']]){
+  assert.ok(agendaHtml.indexOf(a)<agendaHtml.indexOf(b),`weekAgenda order: ${a} before ${b}`);
+}
+assert.ok(agendaHtml.includes('class="agenda-event category-education is-leader is-chief" data-event="d_chief"'));
+
 console.log('Weekly responsive defaults, day selection, filters, ranges, metadata, escaping and compact-table content verified.');
 console.log('Time view hours, untimed row, cross-team merging, filters, slots, hour presets and phone single-day verified.');
