@@ -132,5 +132,17 @@ function harness({blockedStorage=false}={}){
   assert.equal(initialFailure.node('#toggle-filters').attributes['aria-expanded'],'true');
   initialFailure.node('#toggle-filters').onclick();
   assert.equal(initialFailure.node('#toggle-filters').attributes['aria-expanded'],'false');
+
+  const hoursAgo = h => new Date(Date.now()-h*36e5).toISOString();
+  const stale = harness();
+  stale.respond(stale.requests,{'status.json':{checked_at:hoursAgo(24),ok:true}});
+  await stale.run('pendingLoad');
+  assert.equal(stale.node('#notice').hidden,true,'a 24-hour gap between runs does not trigger the stale notice');
+  assert.equal(stale.node('#notice-summary').textContent,'');
+  const delayed = stale.run('load()');
+  stale.respond(stale.requests.slice(5),{'status.json':{checked_at:hoursAgo(49),ok:true}});
+  await delayed;
+  assert.equal(stale.node('#notice').hidden,false,'missing sync for more than 48 hours triggers the stale notice');
+  assert.equal(stale.node('#notice-summary').textContent,'자동 동기화가 지연되고 있습니다');
   console.log('Refresh concurrency, timeout, retry, tab return, snapshot retention, storage fallback and selected-week navigation verified.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
