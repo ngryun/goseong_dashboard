@@ -22,6 +22,8 @@ const ICON_PATHS={
   external:'<path d="M14 3h7v7M21 3l-11 11M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/>',
   edit:'<path d="m15 5 4 4M4 20l5-1L21 7a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/>',
   phone:'<path d="m5 3 4 1 1 5-3 2a14 14 0 0 0 6 6l2-3 5 1 1 4c-1 5-9 1-13-3S0 4 5 3Z"/>',
+  note:'<path d="M5 4h14v11l-5 5H5Z"/><path d="M14 20v-5h5M8.5 9h7M8.5 13h3.5"/>',
+  calendar:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M12 13v4M10 15h4"/>',
   // 날씨(기상청 단기예보의 하늘 상태·강수 형태). 같은 선 굵기의 단색 아이콘.
   'wx-clear':'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
   'wx-cloudy':'<path d="M5.4 9.5A3 3 0 1 1 10.8 7M8 2.5V3.6M2.5 8h1.1M4.1 4.1l.8.8M11.9 4.1l-.8.8"/><path d="M9.5 20a3.5 3.5 0 0 1-.5-6.96 4.8 4.8 0 0 1 9.2 1.2A3 3 0 0 1 18 20Z"/>',
@@ -156,13 +158,71 @@ function searchDays(events){
 }
 const notice = (s,summary='동기화 상태 확인') => {$('#notice-body').textContent=s;$('#notice-summary').textContent=s?summary:'';$('#notice').hidden=!s;};
 const sourceUrl = e => {const s=data.sources.find(s=>s.id===e.source_id);return s?`${s.url}?range=${encodeURIComponent("'"+e.tab.replaceAll("'","''")+"'!"+e.cell)}`:'#';};
-function filterEvents(){const q=$('#search').value.trim().toLowerCase(),kind=$('#kind').value,team=$('#team').value;return data.events.filter(e=>(!activeGroup||groupFor(e)===activeGroup)&&(!kind||kind===e.kind)&&(!team||team===e.team)&&(!q||[e.title,e.description,e.owner,e.place,e.team].join(' ').toLowerCase().includes(q)));}
+function filterEvents(){const q=$('#search').value.trim().toLowerCase(),kind=$('#kind').value,team=$('#team').value;return data.events.filter(e=>(!activeGroup||groupFor(e)===activeGroup)&&(!kind||kind===e.kind)&&(!team||team===e.team)&&(!q||[e.title,e.description,e.owner,e.place,e.team,memoOf(e)].join(' ').toLowerCase().includes(q)));}
 // Group only identical titles (ignoring whitespace) on the same date; retain every source.
 const eventKey = e => JSON.stringify([e.date,e.title.normalize('NFC').replace(/\s+/gu,'').toLowerCase()]);
 function groupEvents(events){
   const groups=new Map();
   for(const e of events){const key=eventKey(e);if(!groups.has(key))groups.set(key,{...e,members:[]});groups.get(key).members.push(e);}
   return [...groups.values()];
+}
+// --- 내 메모: 방문자가 일정에 붙이는 개인 메모. 서버로 보내지 않고 이 브라우저(localStorage)에만 둔다. ---
+// 같은 날짜·같은 제목(공백 차이 제외)은 화면에서 한 일정으로 묶이므로 메모도 그 단위로 붙인다.
+// 시트에서 행이 옮겨져도 따라가고, 제목이나 날짜가 바뀌면 떨어진다(직접 입력 일정을 이 브라우저에서 고칠 때는 옮겨 준다).
+const MEMO_STORE = 'goseong-memos', MEMO_MAX = 1000;
+function readStoredMemos(){try{const v=JSON.parse(localStorage.getItem(MEMO_STORE)||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch{return null;}}
+let memos = readStoredMemos()||{}, memoStorage = true;
+const memoKey = e => eventKey(e);
+const schoolMemoKey = g => 'school:'+eventKey(g);
+const memoText = key => {const m=memos[key];return m&&typeof m.text==='string'?m.text:'';};
+const hasMemos = () => {for(const k in memos)return true;return false;};
+const memoOf = e => hasMemos()?memoText(memoKey(e)):'';
+// Read-modify-write so another open tab's memos are kept. Returns false when the browser refuses storage;
+// the memo then lives only in this page until it is closed.
+function writeMemo(key,text,info={}){
+  const next={...((memoStorage&&readStoredMemos())||memos)};
+  text=String(text||'').trim().slice(0,MEMO_MAX);
+  if(text)next[key]={text,date:info.date||'',title:info.title||'',at:Date.now()};else delete next[key];
+  memos=next;
+  try{localStorage.setItem(MEMO_STORE,JSON.stringify(next));memoStorage=true;}catch{memoStorage=false;}
+  return memoStorage;
+}
+function moveMemo(from,to,info){const text=memoText(from);if(from===to||!text||memoText(to))return false;writeMemo(to,text,info);writeMemo(from,'');return true;}
+// 목록과 표에서는 제목 뒤 작은 표시로, 오른쪽 날짜 패널에서는 내용까지 보여준다.
+const memoMarkFor = key => {const t=hasMemos()?memoText(key):'';return t?`<span class="memo-mark" title="${esc('내 메모: '+(t.length>120?t.slice(0,119)+'…':t))}">${icon('note')}<span class="sr-only"> 내 메모 있음</span></span>`:'';};
+const memoMark = e => hasMemos()?memoMarkFor(memoKey(e)):'';
+const memoLine = key => {const t=hasMemos()?memoText(key):'';return t?`<span class="event-memo">${icon('note')}<span>${esc(t)}</span></span>`:'';};
+// --- Google 캘린더에 추가: 값이 채워진 '일정 만들기' 화면을 여는 주소. Google 로그인·권한 연동 없이 동작하고, 저장은 사용자가 Google 화면에서 한다. ---
+const GCAL_DETAILS_MAX = 600;
+const compactDate = key => key.replaceAll('-','');
+// 'HH:MM' 또는 'HH:MM~HH:MM'을 하루 안의 분으로 바꾼다. 종료 시각이 없거나 시작보다 이르면 1시간으로 본다.
+const clockRange = t => {const m=/^(\d{1,2}):(\d{2})(?:\s*[~\-–]\s*(\d{1,2}):(\d{2}))?/.exec(t||'');if(!m||+m[1]>23||+m[2]>59)return null;const start=+m[1]*60+ +m[2],end=m[3]&&+m[3]<=24&&+m[4]<=59?+m[3]*60+ +m[4]:0;return {start,end:end>start?end:start+60};};
+// 시간이 없으면 종일 일정(Google 형식: 종료일은 마지막 날의 다음 날), 시간·장소 줄이 여러 개면 첫 시각부터 마지막 줄 끝까지로 넣는다.
+// 시각은 주소의 ctz=Asia/Seoul 기준이므로 보는 사람의 시간대와 관계없이 같은 시각으로 들어간다.
+function gcalDates(e){
+  const ranges=(slotsOf(e)?slotsOf(e).map(s=>s.time):[e.time||e.slots?.[0]?.time]).map(clockRange).filter(Boolean),last=lastDay(e);
+  if(!ranges.length)return compactDate(e.date)+'/'+compactDate(dateKey(plus(parseDate(last),1)));
+  const at=(key,minutes)=>{const [y,mo,d]=key.split('-').map(Number);return new Date(Date.UTC(y,mo-1,d,0,minutes)).toISOString().slice(0,19).replace(/[-:]/g,'');};
+  return at(e.date,Math.min(...ranges.map(r=>r.start)))+'/'+at(last,Math.max(...ranges.map(r=>r.end)));
+}
+// 메모를 설명 앞쪽에 두어 긴 원문이 잘릴 때도 남게 한다. 같은 제목으로 묶인 일정은 원본마다 한 줄씩 적는다.
+function gcalDetails(e,members=[e],memo=''){
+  const squash=s=>String(s||'').replace(/\s+/g,''),lines=[];
+  if(members.length>1)lines.push(...sortMembers(members).map(x=>[x.team||kindLabel(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):[x.time,x.place].filter(Boolean).join(' '),x.owner].filter(Boolean).join(' · ')));
+  else{
+    if(e.team)lines.push('담당: '+e.team);
+    if(e.owner)lines.push('담당자: '+e.owner);
+    if(slotsOf(e))lines.push(...slotsOf(e).map(s=>'시간: '+slotText(s)));
+  }
+  if(memo)lines.push('내 메모: '+memo);
+  if(members.length===1&&squash(e.description)&&squash(e.description)!==squash(e.title))lines.push('',e.description.trim());
+  return lines.join('\n');
+}
+const gcalPlace = members => [...new Set(members.flatMap(x=>slotsOf(x)?slotsOf(x).map(s=>s.place):[x.place]).filter(Boolean))].join(', ');
+function gcalUrl(e,details='',place='',link=''){
+  const text=String(details||'').trim(),body=[text.length>GCAL_DETAILS_MAX?text.slice(0,GCAL_DETAILS_MAX-1)+'…':text,link].filter(Boolean).join('\n\n');
+  const params={action:'TEMPLATE',text:e.title,dates:gcalDates(e),ctz:'Asia/Seoul',details:body,location:place};
+  return 'https://calendar.google.com/calendar/render?'+Object.entries(params).filter(([,v])=>v).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
 }
 function monthItems(events,date){
   const daily=events.filter(e=>covers(e,date));
@@ -171,9 +231,9 @@ function monthItems(events,date){
 // Time sits on the title line (Google style) so a chip is one or two lines; fitMonth() decides which and folds the rest into '+N건'.
 function monthChip(e){
   const times=[...new Set(e.members.map(x=>x.time||''))],time=times.length===1?times[0]:'';
-  return `<button class="event-chip month-event" data-event="${esc(e.id)}" data-merged="true" title="${esc([time,e.title].filter(Boolean).join(' '))}"><span class="month-event-title">${time?`<span class="month-event-time">${esc(time)}</span> `:''}${esc(e.title)}</span></button>`;
+  return `<button class="event-chip month-event" data-event="${esc(e.id)}" data-merged="true" title="${esc([time,e.title].filter(Boolean).join(' '))}"><span class="month-event-title">${time?`<span class="month-event-time">${esc(time)}</span> `:''}${esc(e.title)}${memoMark(e)}</span></button>`;
 }
-const monthBar = b => `<button class="month-bar category-${groupFor(b.e)}${b.start>b.e.date?' cont-left':''}${b.end<lastDay(b.e)?' cont-right':''}" style="--span:${b.span};--lane:${b.lane}" data-event="${esc(b.e.id)}" title="${esc(rangeText(b.e)+' '+b.e.title)}">${b.e.time?`<span class="month-event-time">${esc(b.e.time)}</span>`:''}<span class="month-bar-title">${esc(b.e.title)}</span></button>`;
+const monthBar = b => `<button class="month-bar category-${groupFor(b.e)}${b.start>b.e.date?' cont-left':''}${b.end<lastDay(b.e)?' cont-right':''}" style="--span:${b.span};--lane:${b.lane}" data-event="${esc(b.e.id)}" title="${esc(rangeText(b.e)+' '+b.e.title)}">${b.e.time?`<span class="month-event-time">${esc(b.e.time)}</span>`:''}<span class="month-bar-title">${esc(b.e.title)}${memoMark(b.e)}</span></button>`;
 // The preview opens on click (not hover) and sits outside the horizontally scrolling calendar so it is never clipped.
 let monthPreviewAnchor = null, monthPreviewTimer = null;
 function monthPreviewItems(date,kind){
@@ -188,7 +248,7 @@ function monthPreviewHTML(date,kind,items){
     const divider=hasLeader&&!leader&&!splitDone?(splitDone=true,'<div class="day-section-label preview-section-label" role="separator"><span>부서별 일정 · 시간순</span></div>'):'';
     const teams=[...new Set(members.map(x=>x.team||kindLabel(x)).filter(Boolean))].join(' · ');
     const lines=[...new Set(members.map(x=>[x.team,rangeText(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):[x.time,x.place].filter(Boolean).join(' · '),x.owner].filter(Boolean).join(' · ')).filter(Boolean))];
-    return `${divider}<button type="button" class="month-preview-event category-${groupFor(lead)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}" data-merged="true"><span class="badge category-badge">${esc(teams||kindLabel(e))}</span><strong>${esc(e.title)}</strong>${lines.map(line=>`<span class="event-meta">${esc(line)}</span>`).join('')}</button>`;
+    return `${divider}<button type="button" class="month-preview-event category-${groupFor(lead)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}" data-merged="true"><span class="badge category-badge">${esc(teams||kindLabel(e))}</span><strong>${esc(e.title)}${memoMark(e)}</strong>${lines.map(line=>`<span class="event-meta">${esc(line)}</span>`).join('')}</button>`;
   }).join('')}</div><p class="month-preview-hint">일정을 누르면 상세 내용을 확인할 수 있습니다.</p>`;
 }
 function hideMonthPreview(){
@@ -287,7 +347,7 @@ function searchList(days,q,item){
 function renderSearch(events,q){
   $('#period-title').textContent='검색 결과';
   const days=searchDays(events);
-  $('#calendar').innerHTML=searchList(days,q,e=>{const members=e.members||[e],meta=[...new Set(members.map(x=>[x.team||kindLabel(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):x.place,x.owner].filter(Boolean).join(' · ')))].join(' / ');return `<button class="search-item category-${groupFor(e)}" data-event="${esc(e.id)}" data-merged="true"><span class="search-time">${esc(isMulti(e)?rangeText(e):e.time||'시간 미정')}</span><span class="search-main"><strong>${esc(e.title)}</strong>${meta?`<span class="event-meta">${esc(meta)}</span>`:''}</span></button>`;});
+  $('#calendar').innerHTML=searchList(days,q,e=>{const members=e.members||[e],meta=[...new Set(members.map(x=>[x.team||kindLabel(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):x.place,x.owner].filter(Boolean).join(' · ')))].join(' / ');return `<button class="search-item category-${groupFor(e)}" data-event="${esc(e.id)}" data-merged="true"><span class="search-time">${esc(isMulti(e)?rangeText(e):e.time||'시간 미정')}</span><span class="search-main"><strong>${esc(e.title)}${memoMark(e)}</strong>${meta?`<span class="event-meta">${esc(meta)}</span>`:''}</span></button>`;});
   return days.flatMap(([,items])=>items);
 }
 
@@ -334,7 +394,7 @@ function renderWeek(events) {
       html+=`<tr class="team-row${LEADERS.includes(team)?' is-leader-row':''}${lanes?' has-spans':''}"${lanes?` style="--lanes:${lanes}"`:''}><th scope="row" class="team-column"><span class="team-name">${g.id==='monthly'?'<i class="category-dot"></i>':''}${esc(team)}</span><small>${items.length}건</small></th>`;
       html+=days.map(d=>{
         const key=dateKey(d),daily=items.filter(e=>!isMulti(e)&&e.date===key).sort(compareDaily),spans=bars.filter(b=>b.start===key);
-        return `<td class="${key===todayKey?'is-today':''}">${spans.map(weekSpan).join('')}${daily.map(e=>`<button class="week-task" data-event="${esc(e.id)}" title="${esc(e.title)}">${!slotsOf(e)&&e.time?`<span class="task-time">${esc(e.time)}</span>`:''}<strong>${esc(e.title)}</strong>${slotsOf(e)?`<span class="task-slots">${slotsOf(e).map(s=>`<span><b>${esc(s.time)}</b>${s.place?esc(s.place):''}</span>`).join('')}</span>`:(e.place?`<span class="task-place">${esc(e.place)}</span>`:'')}${ownerLine(e.owner)}</button>`).join('')||(bars.some(b=>b.start<=key&&key<=b.end)?'':'<span class="sr-only">등록된 업무 없음</span>')}<button type="button" class="cell-add" data-add-date="${key}" data-add-kind="${g.id==='monthly'?'monthly':'weekly'}" data-add-team="${g.id==='monthly'||team==='담당 미기재'?'':esc(team)}" aria-label="${key} ${esc(team)}에 일정 추가" title="이 칸에 일정 추가">${icon('plus')}</button></td>`;
+        return `<td class="${key===todayKey?'is-today':''}">${spans.map(weekSpan).join('')}${daily.map(e=>`<button class="week-task" data-event="${esc(e.id)}" title="${esc(e.title)}">${!slotsOf(e)&&e.time?`<span class="task-time">${esc(e.time)}</span>`:''}<strong>${esc(e.title)}${memoMark(e)}</strong>${slotsOf(e)?`<span class="task-slots">${slotsOf(e).map(s=>`<span><b>${esc(s.time)}</b>${s.place?esc(s.place):''}</span>`).join('')}</span>`:(e.place?`<span class="task-place">${esc(e.place)}</span>`:'')}${ownerLine(e.owner)}</button>`).join('')||(bars.some(b=>b.start<=key&&key<=b.end)?'':'<span class="sr-only">등록된 업무 없음</span>')}<button type="button" class="cell-add" data-add-date="${key}" data-add-kind="${g.id==='monthly'?'monthly':'weekly'}" data-add-team="${g.id==='monthly'||team==='담당 미기재'?'':esc(team)}" aria-label="${key} ${esc(team)}에 일정 추가" title="이 칸에 일정 추가">${icon('plus')}</button></td>`;
       }).join('')+'</tr>';
     }
     html+='</tbody>';
@@ -358,11 +418,11 @@ function weekAgenda(events,days){
     return `<section class="agenda-day${key===todayKey?' is-today':''}${selected===key?' is-selected':''}${holiday?' holiday':''}"><div class="agenda-heading"><button type="button" data-date="${key}" aria-pressed="${selected===key}" aria-label="${esc(displayDate(d))} 선택"><strong>${d.getDate()}</strong><span>${d.getMonth()+1}월 ${WEEKDAY[d.getDay()]}요일${key===todayKey?' · 오늘':''}${holiday?' · '+esc(holiday):''}</span><small>${items.length}건${weatherTag(key)}</small></button><button type="button" class="agenda-add" data-add-date="${key}" aria-label="${key}에 일정 추가">${icon('plus')}</button></div><div class="agenda-items">${items.map(e=>{
       const rank=eventLeaderRank(e),leader=rank<LEADERS.length;
       const divider=hasLeader&&!leader&&!splitDone?(splitDone=true,'<div class="day-section-label agenda-section-label" role="separator"><span>부서별 일정 · 시간순</span></div>'):'';
-      return `${divider}<button type="button" class="agenda-event category-${groupFor(e)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}"><span class="agenda-time">${esc(e.time||'시간 미정').replace('~','<br>– ')}${isMulti(e)?'<small>여러 날</small>':''}</span><span class="agenda-main"><strong>${esc(e.title)}</strong><span class="agenda-team"><i class="category-dot"></i>${esc(e.team||kindLabel(e))}</span>${isMulti(e)?`<span class="event-meta">${esc(rangeText(e))}</span>`:''}${slotsOf(e)?`<span class="agenda-slots">${slotsOf(e).map(slot=>`<span>${icon('clock')}${esc(slotText(slot))}</span>`).join('')}</span>`:e.place?`<span class="agenda-meta">${icon('pin')}${esc(e.place)}</span>`:''}${e.owner?`<span class="agenda-meta">${icon('person')}${esc(e.owner)}</span>`:''}</span>${icon('right')}</button>`;
+      return `${divider}<button type="button" class="agenda-event category-${groupFor(e)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}"><span class="agenda-time">${esc(e.time||'시간 미정').replace('~','<br>– ')}${isMulti(e)?'<small>여러 날</small>':''}</span><span class="agenda-main"><strong>${esc(e.title)}${memoMark(e)}</strong><span class="agenda-team"><i class="category-dot"></i>${esc(e.team||kindLabel(e))}</span>${isMulti(e)?`<span class="event-meta">${esc(rangeText(e))}</span>`:''}${slotsOf(e)?`<span class="agenda-slots">${slotsOf(e).map(slot=>`<span>${icon('clock')}${esc(slotText(slot))}</span>`).join('')}</span>`:e.place?`<span class="agenda-meta">${icon('pin')}${esc(e.place)}</span>`:''}${e.owner?`<span class="agenda-meta">${icon('person')}${esc(e.owner)}</span>`:''}</span>${icon('right')}</button>`;
     }).join('')||'<p class="agenda-empty">등록된 일정이 없습니다.</p>'}</div></section>`;
   }).join('')}</div>`;
 }
-const weekSpan = b => `<button class="week-span category-${groupFor(b.e)}${b.start>b.e.date?' cont-left':''}${b.end<lastDay(b.e)?' cont-right':''}" style="--span:${b.span};--lane:${b.lane}" data-event="${esc(b.e.id)}" title="${esc(rangeText(b.e)+' '+b.e.title)}">${b.e.time?`<span class="task-time">${esc(b.e.time)}</span>`:''}<strong>${esc(b.e.title)}</strong></button>`;
+const weekSpan = b => `<button class="week-span category-${groupFor(b.e)}${b.start>b.e.date?' cont-left':''}${b.end<lastDay(b.e)?' cont-right':''}" style="--span:${b.span};--lane:${b.lane}" data-event="${esc(b.e.id)}" title="${esc(rangeText(b.e)+' '+b.e.title)}">${b.e.time?`<span class="task-time">${esc(b.e.time)}</span>`:''}<strong>${esc(b.e.title)}${memoMark(b.e)}</strong></button>`;
 // 시간대 보기: 요일 열 × 시작 시각 행. 시간이 없는 일정과 여러 날 일정은 맨 위 '종일·미정' 행에 둔다.
 // 여러 담당 행에 같은 날·같은 시작 시각·같은 제목으로 적힌 일정은 한 칸으로 합치고 담당을 함께 적는다.
 const hourLabel = h => h<12?`오전 ${h||12}시`:h===12?'낮 12시':`오후 ${h-12}시`;
@@ -382,7 +442,7 @@ function timeTask(b){
   const e=b.e,teams=[...new Map(b.members.map(x=>[x.team||kindLabel(x),groupFor(x)])).entries()];
   const times=[...new Set(b.members.map(x=>x.time))],time=times.length===1&&e.time?e.time:b.start?.time||'';
   const shownTeams=teams.length>3?teams.slice(0,2):teams;
-  return `<button class="week-task time-task category-${groupFor(e)}" data-event="${esc(e.id)}"${b.members.length>1?` data-members="${esc(b.members.map(x=>x.id).join(' '))}"`:''} title="${esc([time,e.title,teams.map(t=>t[0]).join(', ')].filter(Boolean).join(' · '))}">${!slotsOf(e)&&time?`<span class="task-time">${esc(time)}</span>`:''}<strong>${esc(e.title)}</strong><span class="task-teams">${shownTeams.map(([team,group])=>`<span class="category-${group}"><i class="category-dot"></i>${esc(team)}</span>`).join('')}${teams.length>shownTeams.length?`<span>외 ${teams.length-shownTeams.length}</span>`:''}</span>${slotsOf(e)?`<span class="task-slots">${slotsOf(e).map(s=>`<span><b>${esc(s.time)}</b>${s.place?esc(s.place):''}</span>`).join('')}</span>`:(e.place?`<span class="task-place">${esc(e.place)}</span>`:'')}${ownerLine([...new Set(b.members.flatMap(x=>(x.owner||'').split(/\s*,\s*/)).filter(Boolean))].join(', '))}</button>`;
+  return `<button class="week-task time-task category-${groupFor(e)}" data-event="${esc(e.id)}"${b.members.length>1?` data-members="${esc(b.members.map(x=>x.id).join(' '))}"`:''} title="${esc([time,e.title,teams.map(t=>t[0]).join(', ')].filter(Boolean).join(' · '))}">${!slotsOf(e)&&time?`<span class="task-time">${esc(time)}</span>`:''}<strong>${esc(e.title)}${memoMark(e)}</strong><span class="task-teams">${shownTeams.map(([team,group])=>`<span class="category-${group}"><i class="category-dot"></i>${esc(team)}</span>`).join('')}${teams.length>shownTeams.length?`<span>외 ${teams.length-shownTeams.length}</span>`:''}</span>${slotsOf(e)?`<span class="task-slots">${slotsOf(e).map(s=>`<span><b>${esc(s.time)}</b>${s.place?esc(s.place):''}</span>`).join('')}</span>`:(e.place?`<span class="task-place">${esc(e.place)}</span>`:'')}${ownerLine([...new Set(b.members.flatMap(x=>(x.owner||'').split(/\s*,\s*/)).filter(Boolean))].join(', '))}</button>`;
 }
 function weekTimeGrid(events,days){
   const phone=compactScreen.matches,current=currentWeekDay(days);
@@ -438,7 +498,7 @@ function schoolChip(g){
   const one=g.members.length===1?schoolById(g.members[0].school):null,grades=[...new Set(g.members.map(m=>gradesText(m.grades)).filter(Boolean))],grade=grades.length===1?grades[0]:'';
   const who=schoolCode?(grade||'전 학년'):one?one.short:`${g.members.length}개교`;
   const tail=!schoolCode&&grade?` <small>${esc(grade)}</small>`:'';
-  return `<button class="school-event ${one?'level-'+one.level:'level-mixed'}${typeClass(g.type)!=='event'?' type-'+typeClass(g.type):''}" data-school-group="${esc(g.key)}" title="${esc(g.title)}"><span class="school-event-who">${esc(who)}</span><span class="school-event-title">${esc(g.title)}${tail}</span></button>`;
+  return `<button class="school-event ${one?'level-'+one.level:'level-mixed'}${typeClass(g.type)!=='event'?' type-'+typeClass(g.type):''}" data-school-group="${esc(g.key)}" title="${esc(g.title)}"><span class="school-event-who">${esc(who)}</span><span class="school-event-title">${esc(g.title)}${tail}${memoMarkFor(schoolMemoKey(g))}</span></button>`;
 }
 // 공휴일·휴업일 are day-wide, so they sit under the date as tags rather than in the event list.
 function schoolFlag(g){
@@ -475,7 +535,7 @@ function renderSchoolSearch(q){
   $('#period-title').textContent='검색 결과';
   const groups=groupSchoolEvents(filterSchoolEvents()).sort((a,b)=>a.date.localeCompare(b.date)),days=new Map();schoolGroups=groups;
   for(const g of groups){if(!days.has(g.date))days.set(g.date,[]);days.get(g.date).push(g);}
-  $('#calendar').innerHTML=searchList([...days],q,g=>{const one=g.members.length===1?schoolById(g.members[0].school):null,where=!schoolCode&&g.members.length===schools.schools.length?'관내 전체 학교':g.members.map(m=>schoolById(m.school)?.short||m.school).join(' · ');return `<button class="search-item school-search-item ${one?'level-'+one.level:'level-mixed'}${typeClass(g.type)!=='event'?' type-'+typeClass(g.type):''}" data-school-group="${esc(g.key)}"><span class="search-time">${esc(g.type||'학사일정')}</span><span class="search-main"><strong>${esc(g.title)}</strong><span class="event-meta">${esc(where)}</span></span></button>`;});
+  $('#calendar').innerHTML=searchList([...days],q,g=>{const one=g.members.length===1?schoolById(g.members[0].school):null,where=!schoolCode&&g.members.length===schools.schools.length?'관내 전체 학교':g.members.map(m=>schoolById(m.school)?.short||m.school).join(' · ');return `<button class="search-item school-search-item ${one?'level-'+one.level:'level-mixed'}${typeClass(g.type)!=='event'?' type-'+typeClass(g.type):''}" data-school-group="${esc(g.key)}"><span class="search-time">${esc(g.type||'학사일정')}</span><span class="search-main"><strong>${esc(g.title)}${memoMarkFor(schoolMemoKey(g))}</strong><span class="event-meta">${esc(where)}</span></span></button>`;});
   return groups;
 }
 const schoolScope = () => schoolCode?schoolById(schoolCode)?.short:schoolLevel?levelLabel(schoolLevel):'관내 전체';
@@ -488,7 +548,7 @@ function renderSchoolDay(){
   $('#day-events').innerHTML=groups.map(g=>{
     const names=g.members.map(m=>schoolById(m.school)?.short||m.school),grades=[...new Set(g.members.map(m=>gradesText(m.grades)).filter(Boolean))];
     const where=!schoolCode&&g.members.length===schools.schools.length?'관내 전체 학교':names.join(' · ');
-    return `<button class="day-event school-day-event type-${typeClass(g.type)}" data-school-group="${esc(g.key)}"><span class="badge school-badge">${esc(g.type||'학사일정')}</span><h3>${esc(g.title)}</h3><div class="event-meta">${esc(where)}${grades.length?'<br>'+esc(grades.join(' · ')):''}</div></button>`;
+    return `<button class="day-event school-day-event type-${typeClass(g.type)}" data-school-group="${esc(g.key)}"><span class="badge school-badge">${esc(g.type||'학사일정')}</span><h3>${esc(g.title)}</h3><div class="event-meta">${esc(where)}${grades.length?'<br>'+esc(grades.join(' · ')):''}</div>${memoLine(schoolMemoKey(g))}</button>`;
   }).join('')||'<div class="empty">등록된 학사일정이 없습니다.</div>';
 }
 function showSchoolDetail(key,anchor=null){
@@ -498,6 +558,8 @@ function showSchoolDetail(key,anchor=null){
   $('#detail-body').hidden=true;$('#detail-source').hidden=true;$('#detail-related').hidden=false;
   $('#detail-related').innerHTML=g.members.map(m=>{const s=schoolById(m.school);return `<article class="related-event"><h3>${esc(s?.name||m.school)}</h3><p>${esc([m.type,gradesText(m.grades)||'전 학년',m.content].filter(Boolean).join(' · '))}</p>${s?.homepage?`<a href="${esc(s.homepage)}" target="_blank" rel="noopener">학교 홈페이지 ${icon('external')}</a>`:''}</article>`;}).join('');
   $('#detail-edit').hidden=true;$('#detail-delete').hidden=true;
+  const where=!schoolCode&&g.members.length===schools.schools.length?'관내 전체 학교':[...new Set(g.members.map(m=>schoolById(m.school)?.short||m.school))].join(' · ');
+  setDetailExtras(schoolMemoKey(g),{date:g.date,title:g.title},()=>gcalUrl({date:g.date,title:g.title},[[g.type||'학사일정',where].filter(Boolean).join(' · '),memoText(schoolMemoKey(g))&&'내 메모: '+memoText(schoolMemoKey(g))].filter(Boolean).join('\n'),'',pageLink('school',g.date)));
   openDetail(anchor,rect);
 }
 // One request per school and week (Mon–Sat, every class); the class is chosen on the page.
@@ -563,7 +625,7 @@ function renderDay(events){
     const meta=[ranges&&`<span>${esc(ranges)}</span>`,...(pairLines?pairLines.map(t=>`<span>${icon('clock')}${esc(t)}</span>`):[places&&`<span>${icon('pin')}${esc(places)}</span>`]),owners&&`<span>${icon('person')}${esc(owners)}</span>`,members.length>1&&`<span>원본 ${members.length}건 보기</span>`].filter(Boolean).join('');
     const showBadge=!(view==='month'&&e.kind==='monthly');
     const heading=(showBadge||(!pairLines&&times))?`<span class="event-heading">${showBadge?`<span class="badge ${e.kind} category-badge">${esc(teams)}</span>`:''}${!pairLines&&times?`<span class="event-time">${icon('clock')}${esc(times)}</span>`:''}</span>`:'';
-    return `${divider}<button class="day-event category-${groupFor(lead)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}" ${view==='month'?'data-merged="true"':''}>${heading}<h3>${esc(e.title)}</h3>${meta?`<span class="event-meta">${meta}</span>`:''}</button>`;
+    return `${divider}<button class="day-event category-${groupFor(lead)}${leader?' is-leader':''}${rank===0?' is-chief':''}" data-event="${esc(e.id)}" ${view==='month'?'data-merged="true"':''}>${heading}<h3>${esc(e.title)}</h3>${meta?`<span class="event-meta">${meta}</span>`:''}${memoLine(memoKey(e))}</button>`;
   }).join('')||'<div class="empty">등록된 일정이 없습니다.</div>';
 }
 const fmtTime=v=>v?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
@@ -629,9 +691,27 @@ if(multiple){
   $('#detail-meta').textContent=displayDate(parseDate(e.date))+' · 같은 제목의 원본 '+ordered.length+'건';
   $('#detail-related').innerHTML=ordered.map(x=>`<article class="related-event"><h3>${esc(x.team||kindLabel(x))}</h3><p>${esc([rangeText(x),slotsOf(x)?slotsOf(x).map(slotText).join(' / '):x.time,slotsOf(x)?'':x.place,x.owner].filter(Boolean).join(' · '))}</p><pre>${esc(x.description||x.title)}</pre>${isOwn(x)?`<button type="button" data-edit="${esc(x.id)}">화면에서 직접 입력한 일정 · 수정 ${icon('edit')}</button>`:`<a href="${esc(sourceUrl(x))}" target="_blank" rel="noopener">${esc(x.tab)} · ${esc(x.cell)} 원문 보기 ${icon('external')}</a>`}</article>`).join('');
 }else $('#detail-related').innerHTML='';
+const lead=multiple?sortMembers(members)[0]:e;
+setDetailExtras(memoKey(e),{date:e.date,title:e.title},()=>gcalUrl(lead,gcalDetails(lead,members,memoOf(e)),gcalPlace(members),pageLink('month',e.date)));
 openDetail(anchor,rect);}
 // 상세 보기는 누른 일정 옆에 뜨는 작은 카드다(구글 캘린더처럼 배경을 가리지 않음). 좁은 화면에서는 아래에서 올라오는 시트로 연다.
 let detailAnchor = null;
+// 상세 카드 아래쪽의 '내 메모'와 'Google 캘린더에 추가'. 메모는 입력하는 대로 저장하고, 캘린더 주소에도 바로 반영한다.
+let memoTarget = null, memoDirty = false, detailLink = null;
+const pageLink = (v,date) => {try{return location.origin&&location.origin!=='null'?location.origin+location.pathname+routeHash(v,date):'';}catch{return '';}};
+function setDetailExtras(key,info,link){
+  memoTarget={key,info};detailLink=link;
+  const box=$('#memo-text');box.value=memoText(key);
+  $('#memo-status').textContent='';$('#memo-clear').hidden=!box.value;$('#detail-gcal').href=link();
+}
+function commitMemo(){
+  if(!memoTarget)return;
+  const box=$('#memo-text'),ok=writeMemo(memoTarget.key,box.value,memoTarget.info);
+  memoDirty=true;
+  $('#memo-status').textContent=!box.value.trim()?'':ok?'이 브라우저에 저장했습니다':'이 브라우저가 저장을 막고 있어, 창을 닫으면 메모가 사라집니다';
+  $('#memo-clear').hidden=!box.value;
+  if(detailLink)$('#detail-gcal').href=detailLink();
+}
 function openDetail(anchor,rect){
   const box=$('#detail');if(box.open)box.close();
   detailAnchor=anchor&&!anchor.closest('#month-preview')?anchor:null;
@@ -663,6 +743,27 @@ let fitFrame = 0;
 window.addEventListener('resize',()=>{hideMonthPreview();const box=$('#detail');if(box.open&&!box.classList.contains('sheet'))box.close();cancelAnimationFrame(fitFrame);fitFrame=requestAnimationFrame(fitMonth);});
 // Closing the card returns focus to the event it came from, unless the click already moved focus somewhere else.
 $('#detail').addEventListener('close',()=>{if(document.activeElement===document.body&&detailAnchor?.isConnected)detailAnchor.focus({preventScroll:true});});
+// A changed memo shows up in the lists once the card closes; the card's anchor is found again in the redrawn list.
+$('#detail').addEventListener('close',()=>{
+  if(!memoDirty)return;memoDirty=false;
+  const a=detailAnchor?.isConnected?detailAnchor:null,scope=a?.closest('#day-events')?'#day-events':'#calendar',attr=a?.dataset.event!==undefined?'event':'schoolGroup',id=a?.dataset[attr],focused=!!a&&document.activeElement===a;
+  render(true);
+  const again=id!==undefined?[...document.querySelectorAll(scope+' [data-'+(attr==='event'?'event':'school-group')+']')].find(x=>x.dataset[attr]===id):null;
+  if(again){detailAnchor=again;if(focused)again.focus({preventScroll:true});}
+});
+$('#memo-text').addEventListener('input',commitMemo);
+$('#memo-clear').onclick=()=>{
+  const target=memoTarget,old=target?memoText(target.key):'';
+  $('#memo-text').value='';commitMemo();$('#memo-text').focus();
+  if(old)toast('메모를 지웠습니다.',()=>{writeMemo(target.key,old,target.info);if($('#detail').open&&memoTarget?.key===target.key){$('#memo-text').value=old;commitMemo();}else render(true);});
+};
+// Another tab of this browser changed a memo: show it here too (without touching a memo being typed).
+window.addEventListener('storage',e=>{
+  if(e.key!==MEMO_STORE)return;
+  memos=readStoredMemos()||memos;
+  if($('#detail').open&&memoTarget&&document.activeElement!==$('#memo-text')){$('#memo-text').value=memoText(memoTarget.key);$('#memo-clear').hidden=!$('#memo-text').value;if(detailLink)$('#detail-gcal').href=detailLink();}
+  render(true);
+});
 // 주소와 화면 상태: 보기나 기간이 바뀌면 기록을 남기고(뒤로 가기), 같은 기간 안에서 날짜만 고르면 주소만 고친다.
 let routeKey = '';
 function applyRoute(){
@@ -798,7 +899,9 @@ editorForm.addEventListener('submit',async ev=>{
     if(editingId){
       const ref=fb.doc(fb.db,'events',editingId),before=data.events.find(x=>x.id===editingId&&isOwn(x));
       await fb.updateDoc(ref,{...base,endDate:endDate||fb.deleteField(),...stamp()});
-      toast('일정을 수정했습니다.',before&&(()=>fb.updateDoc(ref,{date:before.date,endDate:before.endDate||fb.deleteField(),kind:before.kind,title:before.title,team:before.team,time:before.time,place:before.place,owner:before.owner,description:before.description,...stamp()})));
+      // 제목이나 날짜를 고치면 메모가 붙는 기준이 바뀌므로, 이 브라우저의 메모를 새 기준으로 옮긴다(실행 취소하면 되돌림).
+      const moved=!!before&&moveMemo(memoKey(before),memoKey(rec),rec);
+      toast('일정을 수정했습니다.',before&&(async()=>{await fb.updateDoc(ref,{date:before.date,endDate:before.endDate||fb.deleteField(),kind:before.kind,title:before.title,team:before.team,time:before.time,place:before.place,owner:before.owner,description:before.description,...stamp()});if(moved)moveMemo(memoKey(rec),memoKey(before),before);}));
     }else{
       const ref=await fb.addDoc(fb.collection(fb.db,'events'),{...base,...(endDate?{endDate}:{}),...stamp(),createdAt:fb.serverTimestamp(),deleted:false});
       toast('일정을 추가했습니다.',()=>fb.updateDoc(ref,{deleted:true,...stamp()}));
