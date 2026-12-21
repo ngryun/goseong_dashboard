@@ -21,7 +21,7 @@ NEIS 개방 API ──▶ build_schools.py ──▶ docs/schools.json
 - `build_schools.py`: NEIS 개방 API에서 고성군 초·중·고 목록과 학사일정을 읽어 `docs/schools.json`을 만듭니다. 이전 확인이 6시간 안이면 건너뛰고(`--force`로 강제), 읽지 못한 학교는 이전 일정을 유지하며 `errors`에 남깁니다.
 - `build_weather.py`: 기상청 단기예보(공공데이터포털)에서 고성군 간성읍 격자의 예보를 읽어 `docs/weather.json`을 만듭니다. 키는 환경 변수 `KMA_SERVICE_KEY`로만 받습니다. 아래 "날씨" 절을 참고하세요.
 - `build_data.py`: 목록의 시트를 모두 읽어 `docs/data.json`(일정)과 `docs/status.json`(이번 실행의 확인 시각과 시트별 성공·오류)을 만듭니다. 다운로드·해석·설정 오류가 난 시트는 마지막 데이터를 유지합니다.
-- `.github/workflows/sync.yml`: 15분 간격 실행, 수동 실행, `main` push 시 실행. 일정이 바뀐 경우에만 `data.json`을 커밋하고, 매 실행마다 `docs/`를 Pages에 배포합니다.
+- `.github/workflows/sync.yml`: 15분 간격 실행, 수동 실행, `main` push 시 실행. 일정이 바뀐 경우에만 `data.json`을 커밋하고, 매 실행마다 `docs/`를 Pages에 배포합니다. 배포가 GitHub 쪽 일시 오류로 실패하면 30초 뒤 한 번 더 시도합니다.
 - `docs/`: 화면(`index.html`, `app.js`, `style.css`, 로고 이미지)과 데이터(`data.json`, `schools.json`). `status.json`과 `weather.json`은 실행 때마다 새로 만들어 배포만 하고 Git에는 넣지 않습니다.
 - `.github/workflows/test.yml`: 아래 테스트를 PR마다 실행합니다. `sync.yml`도 push·수동 실행 때 이 테스트를 먼저 돌리고, 실패하면 배포하지 않습니다(예약 실행은 테스트를 건너뜁니다).
 - `tests/test_dashboard.py`: 표 해석 규칙과 빌드 동작 검증. `tests/test_schools.py`: NEIS 응답 해석과 학교 데이터 빌드 검증. `tests/test_calendar.cjs`: 화면의 묶음 규칙 검증. `tests/test_refresh.cjs`: 새로고침·오류 복구·브라우저 저장소 제한·보기 전환 검증. `tests/test_week_views.cjs`: 주간 표·목록, 날짜 선택, 필터와 여러 날 일정 검증. `tests/test_weather.py`: 예보 발표 시각 선택, 오전·오후 요약, 오류 처리 검증. `tests/test_weather.cjs`: 날씨 표시, 지난 예보 숨김 검증. `tests/test_memo_gcal.cjs`: 내 메모 저장·표시·검색과 Google 캘린더 주소(종일·시간·여러 날·인코딩) 검증.

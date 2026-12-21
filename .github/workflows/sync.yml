@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -76,9 +76,23 @@ jobs:
         with:
           path: docs
 
+      # 업로드 직후 GitHub가 방금 올린 artifact를 못 찾는 일시 오류("No artifacts named github-pages")가
+      # 가끔 생긴다. 첫 시도가 실패하면 30초 기다렸다가 한 번 더 배포한다. 재시도까지 실패하면 실행이 실패로 남는다.
       - name: Pages 배포
         if: always()
         id: deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Pages 배포 재시도 대기
+        if: always() && steps.deploy.outcome == 'failure'
+        run: |
+          echo "::warning::Pages 배포 첫 시도가 실패해 30초 뒤 다시 시도합니다."
+          sleep 30
+
+      - name: Pages 배포 재시도
+        if: always() && steps.deploy.outcome == 'failure'
+        id: deploy_retry
         uses: actions/deploy-pages@v4
 
       - name: 수집 실패 알림
