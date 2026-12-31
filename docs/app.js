@@ -9,6 +9,8 @@ const ICON_PATHS={
   search:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
   refresh:'<path d="M20 7v5h-5M4 17v-5h5M5.5 7a7.5 7.5 0 0 1 12.4-2L20 8M4 16l2.1 3A7.5 7.5 0 0 0 18.5 17"/>',
   theme:'<circle cx="12" cy="12" r="8"/><path d="M12 4v16"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/>',
+  moon:'<path d="M20.2 14.6A8.2 8.2 0 0 1 9.4 3.8a8.2 8.2 0 1 0 10.8 10.8Z"/>',
   left:'<path d="m14 6-6 6 6 6"/>',right:'<path d="m10 6 6 6-6 6"/>',down:'<path d="m6 9 6 6 6-6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
   clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
@@ -630,7 +632,7 @@ function renderDay(events){
 }
 const fmtTime=v=>v?new Date(v).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):'';
 const sourceStatus=s=>status?.sources?.[s.id]||null;
-function renderSources(){$('#source-links').innerHTML=data.sources.map(s=>{const st=sourceStatus(s);return `<a class="source-link${st&&st.ok===false?' has-error':''}" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ${icon('external')}<small>${s.tabs.length}개 탭 · ${s.count}건 · 일정 최종 변경 ${esc(fmtTime(s.data_at)||'미상')}${st&&st.ok===false?' · <b>최근 수집 실패</b>':''}</small></a>`;}).join('')||'<div class="empty">등록된 시트가 없습니다.<br>sources.json에 시트 주소를 추가하세요.</div>';const problems=[...(status?.failures||[]),...data.sources.flatMap(s=>(s.warnings||[]).map(w=>s.label+' · '+w)),...(schools.errors||[]).map(w=>'학교 일정 · '+w),...(weatherInfo?.errors||[]).map(w=>'날씨 · '+w)];const weatherStatus=weatherInfo?`날씨(기상청 단기예보) · ${esc(weatherInfo.place||'')} · ${weather.size?esc(weatherIssued())+' · '+weather.size+'일치':'<b>읽지 못함</b>'} · 확인 ${esc(fmtTime(weatherInfo.checked_at))}`:'';$('#weather-status').hidden=!weatherStatus;$('#weather-status').innerHTML=weatherStatus;const schoolStatus=schools.checked_at?`관내 학교 학사일정(NEIS) · ${schools.schools.length}개교 · ${schools.events.length}건 · 확인 ${esc(fmtTime(schools.checked_at))} · 내용 변경 ${esc(fmtTime(schools.updated_at)||'미상')}${schools.errors?.length?` · <b>읽지 못한 학교 ${schools.errors.length}</b>`:''}`:'';$('#school-status').hidden=!schoolStatus;$('#school-status').innerHTML=schoolStatus;$('#registry-link').hidden=!data.registry_sheet;if(data.registry_sheet)$('#registry-link').href=data.registry_sheet;$('#sync-warnings').hidden=!problems.length;$('#sync-warnings').innerHTML=problems.length?`<details><summary>확인 사항 ${problems.length}건</summary><ul>${problems.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:'';const checked=status?.checked_at,updated=data.updated_at;$('#sync-label').textContent=!data.sources.length?'연결된 시트가 없습니다':(checked?`마지막 동기화 ${fmtTime(checked)} · `:'')+`일정 최종 변경 ${fmtTime(updated)||'미상'}`+(fsEvents.length?` · 직접 입력 ${fsEvents.length}건`:'');}
+function renderSources(){$('#source-links').innerHTML=data.sources.map(s=>{const st=sourceStatus(s);return `<a class="source-link${st&&st.ok===false?' has-error':''}" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.label)} ${icon('external')}<small>${s.tabs.length}개 탭 · ${s.count}건 · 일정 최종 변경 ${esc(fmtTime(s.data_at)||'미상')}${st&&st.ok===false?' · <b>최근 수집 실패</b>':''}</small></a>`;}).join('')||'<div class="empty">등록된 시트가 없습니다.<br>sources.json에 시트 주소를 추가하세요.</div>';const problems=[...(status?.failures||[]),...data.sources.flatMap(s=>(s.warnings||[]).map(w=>s.label+' · '+w)),...(schools.errors||[]).map(w=>'학교 일정 · '+w),...(weatherInfo?.errors||[]).map(w=>'날씨 · '+w)];const weatherStatus=weatherInfo?`날씨(기상청 단기예보) · ${esc(weatherInfo.place||'')} · ${weather.size?esc(weatherIssued())+' · '+weather.size+'일치':'<b>읽지 못함</b>'} · 확인 ${esc(fmtTime(weatherInfo.checked_at))}`:'';$('#weather-status').hidden=!weatherStatus;$('#weather-status').innerHTML=weatherStatus;const schoolStatus=schools.checked_at?`관내 학교 학사일정(NEIS) · ${schools.schools.length}개교 · ${schools.events.length}건 · 확인 ${esc(fmtTime(schools.checked_at))} · 내용 변경 ${esc(fmtTime(schools.updated_at)||'미상')}${schools.errors?.length?` · <b>읽지 못한 학교 ${schools.errors.length}</b>`:''}`:'';$('#school-status').hidden=!schoolStatus;$('#school-status').innerHTML=schoolStatus;$('#registry-link').hidden=!data.registry_sheet;if(data.registry_sheet)$('#registry-link').href=data.registry_sheet;$('#sync-warnings').hidden=!problems.length;$('#sync-warnings').innerHTML=problems.length?`<details><summary>확인 사항 ${problems.length}건</summary><ul>${problems.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></details>`:'';$('#open-sources')?.classList.toggle('has-issue',!!problems.length);const checked=status?.checked_at,updated=data.updated_at;$('#sync-label').textContent=!data.sources.length?'연결된 시트가 없습니다':(checked?`마지막 동기화 ${fmtTime(checked)} · `:'')+`일정 최종 변경 ${fmtTime(updated)||'미상'}`+(fsEvents.length?` · 직접 입력 ${fsEvents.length}건`:'');}
 const STALE_SYNC_HOURS = 48;
 function staleHours(){if(!status?.checked_at)return 0;return (Date.now()-new Date(status.checked_at).getTime())/36e5;}
 // Bound every request (including its JSON body), and share a refresh already in progress.
@@ -736,7 +738,7 @@ document.addEventListener('focusin',e=>{if(monthPreviewAnchor&&!e.target.closest
 document.addEventListener('focusout',e=>{if(e.target.closest('[data-month-preview],#month-preview'))deferHideMonthPreview();});
 // Phones get the compact month (dots and counts), a bottom sheet for details and the floating add button.
 const compactScreen = window.matchMedia('(max-width:560px)');
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(monthPreviewAnchor){const anchor=monthPreviewAnchor;if($('#month-preview')?.contains(document.activeElement))anchor.focus({preventScroll:true});hideMonthPreview();return;}const box=$('#detail');if(box.open&&!box.classList.contains('sheet'))box.close();});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName)&&!$('#sources').open&&!$('#editor').open){e.preventDefault();$('#search')?.focus();return;}if(e.key!=='Escape')return;if(monthPreviewAnchor){const anchor=monthPreviewAnchor;if($('#month-preview')?.contains(document.activeElement))anchor.focus({preventScroll:true});hideMonthPreview();return;}const box=$('#detail');if(box.open&&!box.classList.contains('sheet'))box.close();});
 document.addEventListener('pointerdown',e=>{if(monthPreviewAnchor&&!e.target.closest('[data-month-preview],#month-preview'))hideMonthPreview();const box=$('#detail');if(box.open&&!box.classList.contains('sheet')&&!e.target.closest('#detail,#toast'))box.close();});
 document.addEventListener('scroll',e=>{if(e.target.closest?.('#month-preview,#detail'))return;positionMonthPreview();moveDetail();},true);
 let fitFrame = 0;
@@ -796,11 +798,64 @@ $('#sync-status').onclick=()=>$('#sources').showModal();
 $('#notice-details').addEventListener('toggle',()=>{if($('#period-title').textContent)fitMonth();});
 compactScreen.addEventListener('change',()=>{if(view==='week'&&!weekLayout)render(true);});
 document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
-function theme(dark){document.body.classList.toggle('dark',dark);$('#gwe-bi').src='gwe_bi_symbol_typo'+(dark?'_white':'')+'.png';savePreference('goseong-theme',dark?'dark':'light');}
+let syncBrandMotion=()=>{};
+function theme(dark){
+  document.body.classList.toggle('dark',dark);
+  $('#gwe-bi').src='gwe_bi_3d'+(dark?'_white':'')+'.png';
+  $('#theme').innerHTML=icon(dark?'sun':'moon');
+  $('meta[name="theme-color"]')?.setAttribute('content',dark?'#0c1118':'#0f5ea8');
+  const mp4=$('#brand-mp4'),vid=$('#brand-video');
+  if(mp4&&vid?.currentSrc&&mp4.setAttribute){
+    const want='gwe_symbol_3d'+(dark?'_dark':'')+'.mp4';
+    if(mp4.getAttribute('src')!==want){mp4.setAttribute('src',want);if(/\.mp4(\?|$)/.test(vid.currentSrc)){const t=vid.currentTime||0;vid.load();vid.currentTime=t;syncBrandMotion();}}
+  }
+  savePreference('goseong-theme',dark?'dark':'light');
+}
+(()=>{
+  const player=$('#brand-player'),lockup=$('#brand-lockup'),video=$('#brand-video'),toggle=$('#brand-switch');
+  if(!player||!lockup||!video?.canPlayType||typeof CSS==='undefined'||!CSS.supports?.('clip-path','inset(0 0 0 22.5%)'))return;
+  if(!video.canPlayType('video/webm')&&!video.canPlayType('video/mp4')){player.remove?.();return;}
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  let wantsPlay=!reduced.matches,inView=true,failed=false;
+  const canShow=()=>!failed&&inView&&!document.hidden;
+  function label(){
+    const paused=!!video.paused;
+    toggle.dataset.paused=String(paused);
+    toggle.title=paused?'로고 애니메이션 재생':'로고 애니메이션 일시정지';
+    toggle.setAttribute('aria-label',toggle.title);
+  }
+  function ready(){
+    if(failed)return;
+    player.classList.toggle('is-mp4',/\.mp4(\?|$)/.test(video.currentSrc||''));
+    lockup.classList.add('has-film');
+    toggle.hidden=false;
+    label();
+  }
+  syncBrandMotion=()=>{
+    if(wantsPlay&&canShow()){
+      video.play?.().catch(err=>{
+        if(err?.name==='AbortError'||!canShow())return;
+        wantsPlay=false;label();
+      });
+    }else video.pause?.();
+  };
+  video.muted=true;
+  video.addEventListener('loadeddata',ready);
+  video.addEventListener('playing',ready);
+  video.addEventListener('pause',label);
+  video.addEventListener('error',()=>{failed=true;lockup.classList.remove('has-film');player.remove?.();});
+  toggle.onclick=()=>{wantsPlay=!!video.paused;syncBrandMotion();};
+  reduced.addEventListener('change',()=>{wantsPlay=!reduced.matches;syncBrandMotion();if(!wantsPlay)video.currentTime=0;});
+  if(typeof IntersectionObserver!=='undefined'){
+    new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;syncBrandMotion();}).observe(lockup);
+  }
+  if(video.readyState>=2)ready();
+  syncBrandMotion();
+})();
 $('#theme').onclick=()=>theme(!document.body.classList.contains('dark'));
 const savedTheme=readPreference('goseong-theme');theme(savedTheme?savedTheme==='dark':!!window.matchMedia('(prefers-color-scheme:dark)').matches);applyRoute();render();load();
 setInterval(()=>{if(!document.hidden)load();},300000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load();});
+document.addEventListener('visibilitychange',()=>{syncBrandMotion();if(!document.hidden)load();});
 window.addEventListener('online',()=>{if(!document.hidden)load();});
 // 저장·삭제 결과는 화면 아래 알림으로 알리고, 되돌릴 수 있으면 '실행 취소'를 붙인다. 마우스나 포커스가 머무는 동안은 닫지 않는다.
 let toastTimer = 0;

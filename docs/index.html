@@ -1,17 +1,26 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1795d1"><title>고성교육 캘린더</title><link rel="icon" href="gwe_emblem.png"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="style.css?v=828303d65df0"><script src="app.js?v=2286aa251759" defer></script></head>
+<html lang="ko"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0f5ea8"><title>고성교육 캘린더</title><link rel="icon" href="gwe_emblem.png"><link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"><link rel="stylesheet" href="style.css?v=3ebb4e253572"><script src="app.js?v=846446d04163" defer></script></head>
 <body><div class="app">
 <header class="header">
   <div class="brand-group">
-    <a class="brand" href="./" aria-label="고성교육 캘린더 홈">
-      <img id="gwe-bi" class="brand-gwe" src="gwe_bi_symbol_typo.png" alt="모두가 빛나는 강원교육">
-    </a>
+    <div id="brand-lockup" class="brand-lockup">
+      <a class="brand" href="./" aria-label="고성교육 캘린더 홈">
+        <img id="gwe-bi" class="brand-gwe" src="gwe_bi_3d.png" alt="모두가 빛나는 강원교육">
+      </a>
+      <div id="brand-player" class="brand-player">
+        <video id="brand-video" muted loop playsinline disablepictureinpicture disableremoteplayback preload="auto" aria-hidden="true" tabindex="-1" poster="gwe_symbol_3d_poster.png"><source src="gwe_symbol_3d.webm" type="video/webm"><source id="brand-mp4" src="gwe_symbol_3d.mp4" type="video/mp4"></video>
+        <button id="brand-switch" class="brand-switch" type="button" aria-label="로고 애니메이션 일시정지" hidden><svg viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path class="pause-icon" d="M2 1h3v10H2zM7 1h3v10H7z"/><path class="play-icon" d="M2 1l9 5-9 5z"/></svg></button>
+      </div>
+    </div>
     <span class="divider" aria-hidden="true"></span>
-    <h1 class="site-title">고성교육 캘린더</h1>
+    <div class="title-block">
+      <span class="org-kicker">강원특별자치도고성교육지원청</span>
+      <h1 class="site-title">고성교육 캘린더</h1>
+    </div>
   </div>
   <div class="actions">
-    <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="업무명, 담당자, 장소 검색" aria-label="업무 검색"></label>
-    <div class="header-tools"><button type="button" id="open-sources" class="text-button" aria-haspopup="dialog" aria-controls="sources">연결된 계획표</button><button type="button" id="refresh" class="icon-button" aria-label="새로고침" title="새로고침"><span data-icon="refresh"></span></button><button type="button" id="theme" class="icon-button" aria-label="화면 테마 변경" title="화면 테마 변경"><span data-icon="theme"></span></button></div>
+    <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="업무명, 담당자, 장소 검색" aria-label="업무 검색"><kbd class="search-kbd" aria-hidden="true" title="/ 키로 바로 검색">/</kbd></label>
+    <div class="header-tools"><button type="button" id="open-sources" class="text-button sources-trigger" aria-haspopup="dialog" aria-controls="sources"><span class="status-dot" aria-hidden="true"></span><span>연결된 계획표</span></button><button type="button" id="refresh" class="icon-button" aria-label="새로고침" title="새로고침"><span data-icon="refresh"></span></button><button type="button" id="theme" class="icon-button" aria-label="화면 테마 변경" title="화면 테마 변경"><span data-icon="theme"></span></button></div>
   </div>
 </header>
 <div id="notice" class="notice" hidden><details id="notice-details"><summary><span data-icon="alert"></span><span id="notice-summary" role="status"></span><span class="notice-more">자세히<span data-icon="down"></span></span></summary><p id="notice-body"></p></details></div>
