@@ -1,35 +1,12 @@
 {
-"checked_at": "2027-01-02T10:12:30+00:00",
+"checked_at": "2027-01-02T16:58:26+00:00",
 "updated_at": "2026-12-25T00:55:13+00:00",
 "school_year": 2026,
 "range": [
 "2026-03-01",
 "2027-03-31"
 ],
-"errors": [
-"학교 목록: NEIS schoolInfo 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"간성초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"거성초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"거진초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"공현진초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"광산초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"대진초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"도학초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"동광초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"아야진초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"오호초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"인흥초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"죽왕초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"천진초등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"거진중학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"고성중학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"대진중학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"동광중학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"거진고등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"고성고등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"대진고등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>",
-"동광산업과학고등학교: NEIS SchoolSchedule 요청에 실패했습니다: <urlopen error [Errno -3] Temporary failure in name resolution>"
-],
+"errors": [],
 "schools": [
 {
 "code": "7972013",
